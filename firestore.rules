@@ -1,0 +1,294 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Core Helper Primitives ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isBoundedString(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function isOptionalBoundedString(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isStringList(val, maxLen) {
+      return val is list && val.size() <= maxLen && (val.size() == 0 || (val[0] is string && val[0].size() <= 300));
+    }
+
+    function isOptionalStringList(data, field, maxLen) {
+      return !(field in data) || isStringList(data[field], maxLen);
+    }
+
+    // --- Validation Blueprints ---
+    function isValidUserProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'displayName', 'theme', 'dailyTargetMinutes', 'streakCount', 'totalStudyMinutes', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'education', 'targetRole', 'englishLevel', 'theme', 'dailyTargetMinutes', 'streakCount', 'totalStudyMinutes', 'lastActiveDate', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid
+        && isBoundedString(data.displayName, 1, 120)
+        && isOptionalBoundedString(data, 'email', 200)
+        && isOptionalBoundedString(data, 'education', 120)
+        && isOptionalBoundedString(data, 'targetRole', 120)
+        && (!( 'englishLevel' in data) || data.englishLevel in ['Beginner', 'Intermediate', 'Confident'])
+        && data.theme in ['dark', 'light']
+        && data.dailyTargetMinutes is int && data.dailyTargetMinutes >= 15 && data.dailyTargetMinutes <= 720
+        && data.streakCount is int && data.streakCount >= 0 && data.streakCount <= 3650
+        && data.totalStudyMinutes is int && data.totalStudyMinutes >= 0 && data.totalStudyMinutes <= 1000000
+        && isOptionalBoundedString(data, 'lastActiveDate', 20)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTopicProgress(data, userId, topicId) {
+      return data.keys().hasAll(['userId', 'topicId', 'subjectId', 'completed', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'topicId', 'subjectId', 'completed', 'quizScore', 'completedAt', 'updatedAt'])
+        && data.userId == userId && data.userId == request.auth.uid
+        && data.topicId == topicId && isValidId(data.topicId)
+        && isBoundedString(data.subjectId, 1, 64)
+        && data.completed is bool
+        && (!('quizScore' in data) || (data.quizScore is int && data.quizScore >= 0 && data.quizScore <= 100))
+        && isOptionalBoundedString(data, 'completedAt', 40)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCodingSubmission(data, userId) {
+      return data.keys().hasAll(['userId', 'questionId', 'questionTitle', 'language', 'code', 'status', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'questionId', 'questionTitle', 'language', 'code', 'status', 'outputSummary', 'aiScore', 'createdAt'])
+        && data.userId == userId && data.userId == request.auth.uid
+        && isBoundedString(data.questionId, 1, 128)
+        && isBoundedString(data.questionTitle, 1, 200)
+        && data.language in ['java', 'javascript', 'python', 'sql', 'mongodb']
+        && isBoundedString(data.code, 0, 20000)
+        && data.status in ['solved', 'attempted', 'error']
+        && isOptionalBoundedString(data, 'outputSummary', 2000)
+        && (!('aiScore' in data) || (data.aiScore is int && data.aiScore >= 0 && data.aiScore <= 10))
+        && data.createdAt is timestamp;
+    }
+
+    function isValidInterviewProgress(data, userId, questionId) {
+      return data.keys().hasAll(['userId', 'questionId', 'category', 'learned', 'bookmarked', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'questionId', 'category', 'learned', 'bookmarked', 'updatedAt'])
+        && data.userId == userId && data.userId == request.auth.uid
+        && data.questionId == questionId && isValidId(data.questionId)
+        && isBoundedString(data.category, 1, 100)
+        && data.learned is bool
+        && data.bookmarked is bool
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidMockInterview(data, userId) {
+      return data.keys().hasAll(['userId', 'mode', 'overallScore', 'technicalScore', 'communicationScore', 'questionCount', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'mode', 'overallScore', 'technicalScore', 'communicationScore', 'questionCount', 'strongTopics', 'weakTopics', 'summary', 'improvementPlan', 'createdAt'])
+        && data.userId == userId && data.userId == request.auth.uid
+        && isBoundedString(data.mode, 1, 100)
+        && data.overallScore is int && data.overallScore >= 0 && data.overallScore <= 10
+        && data.technicalScore is int && data.technicalScore >= 0 && data.technicalScore <= 10
+        && data.communicationScore is int && data.communicationScore >= 0 && data.communicationScore <= 10
+        && data.questionCount is int && data.questionCount >= 1 && data.questionCount <= 50
+        && isOptionalStringList(data, 'strongTopics', 10)
+        && isOptionalStringList(data, 'weakTopics', 10)
+        && isBoundedString(data.summary, 1, 3000)
+        && isOptionalBoundedString(data, 'improvementPlan', 4000)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidResumeAnalysis(data, userId) {
+      return data.keys().hasAll(['userId', 'fileName', 'atsEstimateScore', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'fileName', 'targetRole', 'atsEstimateScore', 'summary', 'missingKeywords', 'suggestions', 'createdAt'])
+        && data.userId == userId && data.userId == request.auth.uid
+        && isBoundedString(data.fileName, 1, 200)
+        && isOptionalBoundedString(data, 'targetRole', 150)
+        && data.atsEstimateScore is int && data.atsEstimateScore >= 0 && data.atsEstimateScore <= 100
+        && isBoundedString(data.summary, 1, 3000)
+        && isOptionalStringList(data, 'missingKeywords', 25)
+        && isOptionalStringList(data, 'suggestions', 20)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStudyNote(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'subject', 'content', 'isRevision', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'subject', 'content', 'codeSnippet', 'isRevision', 'createdAt', 'updatedAt'])
+        && data.userId == userId && data.userId == request.auth.uid
+        && isBoundedString(data.title, 1, 200)
+        && isBoundedString(data.subject, 1, 80)
+        && isBoundedString(data.content, 0, 15000)
+        && isOptionalBoundedString(data, 'codeSnippet', 10000)
+        && data.isRevision is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPlannerTask(data, userId) {
+      return data.keys().hasAll(['userId', 'title', 'category', 'goalType', 'dueDate', 'durationMinutes', 'completed', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'title', 'category', 'goalType', 'dueDate', 'durationMinutes', 'completed', 'createdAt', 'updatedAt'])
+        && data.userId == userId && data.userId == request.auth.uid
+        && isBoundedString(data.title, 1, 220)
+        && isBoundedString(data.category, 1, 80)
+        && data.goalType in ['daily', 'weekly', 'monthly']
+        && isBoundedString(data.dueDate, 1, 20)
+        && data.durationMinutes is int && data.durationMinutes >= 5 && data.durationMinutes <= 600
+        && data.completed is bool
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCompanyPrep(data, userId) {
+      return data.keys().hasAll(['userId', 'companyName', 'role', 'summary', 'createdAt'])
+        && data.keys().hasOnly(['userId', 'companyName', 'role', 'websiteUrl', 'summary', 'requiredSkills', 'createdAt'])
+        && data.userId == userId && data.userId == request.auth.uid
+        && isBoundedString(data.companyName, 1, 150)
+        && isBoundedString(data.role, 1, 150)
+        && isOptionalBoundedString(data, 'websiteUrl', 400)
+        && isBoundedString(data.summary, 1, 4000)
+        && isOptionalStringList(data, 'requiredSkills', 25)
+        && data.createdAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+      allow create: if isOwner(userId) && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isOwner(userId) && isValidId(userId)
+        && isValidUserProfile(incoming(), userId)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'education', 'targetRole', 'englishLevel', 'theme', 'dailyTargetMinutes', 'streakCount', 'totalStudyMinutes', 'lastActiveDate', 'updatedAt']);
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /topicProgress/{topicId} {
+        allow get: if isOwner(userId) && isValidId(topicId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(topicId)
+          && isValidTopicProgress(incoming(), userId, topicId)
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(topicId)
+          && isValidTopicProgress(incoming(), userId, topicId)
+          && incoming().userId == existing().userId
+          && incoming().topicId == existing().topicId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'quizScore', 'completedAt', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(topicId);
+      }
+
+      match /codingSubmissions/{submissionId} {
+        allow get: if isOwner(userId) && isValidId(submissionId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(submissionId)
+          && isValidCodingSubmission(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(submissionId);
+      }
+
+      match /interviewProgress/{questionId} {
+        allow get: if isOwner(userId) && isValidId(questionId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(questionId)
+          && isValidInterviewProgress(incoming(), userId, questionId)
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(questionId)
+          && isValidInterviewProgress(incoming(), userId, questionId)
+          && incoming().userId == existing().userId
+          && incoming().questionId == existing().questionId
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['learned', 'bookmarked', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(questionId);
+      }
+
+      match /mockInterviews/{sessionId} {
+        allow get: if isOwner(userId) && isValidId(sessionId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(sessionId)
+          && isValidMockInterview(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(sessionId);
+      }
+
+      match /resumeAnalyses/{analysisId} {
+        allow get: if isOwner(userId) && isValidId(analysisId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(analysisId)
+          && isValidResumeAnalysis(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(analysisId);
+      }
+
+      match /notes/{noteId} {
+        allow get: if isOwner(userId) && isValidId(noteId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(noteId)
+          && isValidStudyNote(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(noteId)
+          && isValidStudyNote(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'subject', 'content', 'codeSnippet', 'isRevision', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(noteId);
+      }
+
+      match /plannerTasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(taskId)
+          && isValidPlannerTask(incoming(), userId)
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time;
+        allow update: if isOwner(userId) && isValidId(taskId)
+          && isValidPlannerTask(incoming(), userId)
+          && incoming().userId == existing().userId
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'goalType', 'dueDate', 'durationMinutes', 'completed', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /companyPreps/{prepId} {
+        allow get: if isOwner(userId) && isValidId(prepId);
+        allow list: if isOwner(userId) && resource.data.userId == request.auth.uid;
+        allow create: if isOwner(userId) && isValidId(prepId)
+          && isValidCompanyPrep(incoming(), userId)
+          && incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(prepId);
+      }
+    }
+  }
+}

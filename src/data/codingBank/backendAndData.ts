@@ -1,0 +1,133 @@
+import type { CodingQuestion } from '../../types';
+import { buildQuestion, type CompactProblem } from './typesHelper';
+
+const SB = 'Spring Boot & Security';
+const MS = 'Microservices & Cloud';
+const SQL = 'SQL Queries (Live SQLite)';
+const MDB = 'MongoDB Queries';
+const WEB = 'JavaScript & Python Warmups';
+
+const SPRING_ITEMS: CompactProblem[] = [
+  ['sb-01','GET Endpoint with @PathVariable and @RequestParam','GET /api/orders/10?includeItems=true','200 OK OrderDto',`@GetMapping("/api/orders/{id}")\npublic ResponseEntity<OrderDto> getOrder(@PathVariable Long id, @RequestParam(defaultValue="false") boolean includeItems) {\n    return ResponseEntity.ok(orderService.getOrder(id, includeItems));\n}`,'PathVariable identifies the resource; RequestParam supplies optional filters or flags.'],
+  ['sb-02','POST Endpoint with @Valid DTO Validation','POST /api/users','201 Created',`@PostMapping("/api/users")\npublic ResponseEntity<UserDto> create(@Valid @RequestBody CreateUserReq req) {\n    UserDto saved = userService.create(req);\n    return ResponseEntity.status(HttpStatus.CREATED).body(saved);\n}`,'Always validate incoming DTOs at controller boundary using Jakarta Validation annotations.'],
+  ['sb-03','PUT Full Update Endpoint','PUT /api/users/1','200 OK updated UserDto',`@PutMapping("/{id}")\npublic ResponseEntity<UserDto> update(@PathVariable Long id, @Valid @RequestBody UserDto dto) {\n    return ResponseEntity.ok(userService.update(id, dto));\n}`,'PUT replaces the full resource representation; PATCH updates partial fields.'],
+  ['sb-04','PATCH Partial Update Endpoint','PATCH /api/users/1/email','200 OK',`@PatchMapping("/{id}/email")\npublic ResponseEntity<UserDto> updateEmail(@PathVariable Long id, @RequestBody Map<String,String> body) {\n    return ResponseEntity.ok(userService.updateEmail(id, body.get("email")));\n}`,'PATCH is ideal when clients send only changed fields like email or status.'],
+  ['sb-05','Global Exception Handler with @RestControllerAdvice','ResourceNotFoundException','404 JSON ErrorResponse',`@RestControllerAdvice\npublic class GlobalExceptionHandler {\n    @ExceptionHandler(ResourceNotFoundException.class)\n    public ResponseEntity<Map<String,Object>> handleNotFound(ResourceNotFoundException ex) {\n        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("error", ex.getMessage()));\n    }\n}`,'Centralizes error formatting across all controllers so clients always receive consistent JSON.'],
+  ['sb-06','Handle Bean Validation Errors (400 Bad Request)','MethodArgumentNotValidException','Map of field -> error',`@ExceptionHandler(MethodArgumentNotValidException.class)\npublic ResponseEntity<Map<String,String>> handleValidation(MethodArgumentNotValidException ex) {\n    Map<String,String> errors = new HashMap<>();\n    ex.getBindingResult().getFieldErrors().forEach(e -> errors.put(e.getField(), e.getDefaultMessage()));\n    return ResponseEntity.badRequest().body(errors);\n}`,'Returns clear per-field error messages instead of generic 400 pages.'],
+  ['sb-07','Pagination and Sorting with Spring Data Pageable','GET /api/products?page=0&size=10&sort=price,asc','Page<ProductDto>',`@GetMapping("/products")\npublic Page<Product> list(@RequestParam(defaultValue="0") int page, @RequestParam(defaultValue="10") int size) {\n    return productRepo.findAll(PageRequest.of(page, size, Sort.by("price").ascending()));\n}`,'Prevents loading millions of rows into memory on large database tables.'],
+  ['sb-08','Derived Query Method in JpaRepository','findByEmailIgnoreCase','Optional<User>',`public interface UserRepository extends JpaRepository<User, Long> {\n    Optional<User> findByEmailIgnoreCase(String email);\n    List<User> findByStatusAndAgeGreaterThan(String status, int age);\n}`,'Spring Data generates SQL automatically from method naming conventions.'],
+  ['sb-09','Custom JPQL @Query Annotation','Search active users','List<User>',`@Query("SELECT u FROM User u WHERE u.active = true AND lower(u.name) LIKE lower(concat('%', :q, '%'))")\nList<User> searchActive(@Param("q") String q);`,'JPQL queries operate on Entity class/field names rather than raw table/column names.'],
+  ['sb-10','Fix N+1 Problem Using @EntityGraph','Fetch Orders with Items','Single JOIN SQL',`@EntityGraph(attributePaths = {"items"})\n@Query("SELECT o FROM Order o")\nList<Order> findAllWithItems();`,'Fetching lazy associations inside loops triggers N+1 queries; EntityGraph solves it in one query.'],
+  ['sb-11','JPA @OneToMany Bidirectional Mapping','Order -> OrderItem','Mapped safely',`@Entity public class Order {\n    @Id @GeneratedValue(strategy = GenerationType.IDENTITY) private Long id;\n    @OneToMany(mappedBy = "order", cascade = CascadeType.ALL, orphanRemoval = true)\n    private List<OrderItem> items = new ArrayList<>();\n}`,'mappedBy tells Hibernate the foreign key lives on OrderItem, avoiding an extra join table.'],
+  ['sb-12','@Transactional Service Layer Method','Bank transfer debit + credit','Atomic commit/rollback',`@Service public class TransferService {\n    @Transactional\n    public void transfer(Long from, Long to, BigDecimal amt) {\n        accountRepo.debit(from, amt);\n        accountRepo.credit(to, amt);\n    }\n}`,'If credit fails, @Transactional automatically rolls back debit so money is never lost.'],
+  ['sb-13','Spring Security 6 FilterChain (Stateless JWT)','Permit /api/auth/**','Protected APIs',`@Bean SecurityFilterChain filterChain(HttpSecurity http) throws Exception {\n    return http.csrf(c -> c.disable())\n        .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))\n        .authorizeHttpRequests(a -> a.requestMatchers("/api/auth/**").permitAll().anyRequest().authenticated())\n        .build();\n}`,'Stateless REST APIs disable HTTP sessions and authenticate every request via JWT filter.'],
+  ['sb-14','BCrypt Password Encoder Bean','Raw password','Salted BCrypt hash',`@Bean public PasswordEncoder passwordEncoder() {\n    return new BCryptPasswordEncoder();\n}\n// String hashed = passwordEncoder.encode(rawPassword);`,'BCrypt automatically salts every password hash to resist rainbow-table attacks.'],
+  ['sb-15','Role-Based Access Control with @PreAuthorize','ADMIN only delete','403 for non-admin',`@PreAuthorize("hasRole('ADMIN')")\n@DeleteMapping("/users/{id}")\npublic ResponseEntity<Void> deleteUser(@PathVariable Long id) {\n    userService.delete(id);\n    return ResponseEntity.noContent().build();\n}`,'Remember to enable @EnableMethodSecurity on your security configuration class.'],
+  ['sb-16','Custom @ConfigurationProperties Class','app.jwt.expiration','Type-safe config',`@ConfigurationProperties(prefix = "app.jwt")\npublic record JwtProps(String secret, long expirationMs) {}`,'Groups related properties into validated, strongly typed objects instead of scattered @Value annotations.'],
+  ['sb-17','Spring AOP Logging Aspect Around Service Methods','Service call','Logged duration ms',`@Aspect @Component public class LogAspect {\n    @Around("execution(* com.app.service.*.*(..))")\n    public Object logTime(ProceedingJoinPoint pjp) throws Throwable {\n        long start = System.currentTimeMillis();\n        Object out = pjp.proceed();\n        System.out.println(pjp.getSignature() + " took " + (System.currentTimeMillis() - start) + "ms");\n        return out;\n    }\n}`,'AOP keeps cross-cutting concerns like logging and timing out of business logic.'],
+  ['sb-18','Scheduled Cron Job with @Scheduled','Every night at 2 AM','Task runs automatically',`@Scheduled(cron = "0 0 2 * * *")\npublic void cleanupExpiredTokens() {\n    tokenRepo.deleteExpiredBefore(Instant.now());\n}`,'Add @EnableScheduling on your Spring Boot application class to activate cron jobs.'],
+  ['sb-19','Spring Cache with @Cacheable and @CacheEvict','getProduct(id)','Cached lookup',`@Cacheable(value = "products", key = "#id")\npublic ProductDto findById(Long id) { return mapper.toDto(repo.findById(id).orElseThrow()); }\n@CacheEvict(value = "products", key = "#id")\npublic void update(Long id, ProductDto dto) { /* update db */ }`,'Always evict or update cache entries whenever the underlying record changes.'],
+  ['sb-20','Async Method Execution with @Async','Send welcome email','Non-blocking response',`@Async\npublic CompletableFuture<Void> sendWelcomeEmail(String email) {\n    mailClient.send(email, "Welcome!");\n    return CompletableFuture.completedFuture(null);\n}`,'Keep @Async methods on a separate Spring bean; calling from the same class bypasses the proxy.'],
+  ['sb-21','JUnit 5 + Mockito Unit Test for Service','Mock UserRepository','Test passes',`@ExtendWith(MockitoExtension.class)\nclass UserServiceTest {\n    @Mock UserRepository repo;\n    @InjectMocks UserService service;\n    @Test void findsUser() {\n        when(repo.findById(1L)).thenReturn(Optional.of(new User(1L, "Dev")));\n        assertEquals("Dev", service.getById(1L).name());\n    }\n}`,'Unit tests isolate business logic using mocks so tests run in milliseconds without a real DB.'],
+  ['sb-22','WebMvcTest Controller Slice Test','GET /api/users/1','HTTP 200 JSON',`@WebMvcTest(UserController.class)\nclass UserControllerTest {\n    @Autowired MockMvc mvc;\n    @MockBean UserService service;\n    @Test void returnsOk() throws Exception {\n        mvc.perform(get("/api/users/1")).andExpect(status().isOk());\n    }\n}`,'@WebMvcTest loads only the web layer, making controller tests fast and focused.'],
+  ['sb-23','File Upload MultipartFile Endpoint','POST /api/upload','Saved filename',`@PostMapping("/upload")\npublic ResponseEntity<String> upload(@RequestParam("file") MultipartFile file) {\n    if (file.isEmpty()) return ResponseEntity.badRequest().body("Empty file");\n    return ResponseEntity.ok("Uploaded: " + file.getOriginalFilename());\n}`,'Validate content type, file extension, and max file size before storing uploads.'],
+  ['sb-24','Conditional Bean Using @Profile','dev vs prod','Profile-specific bean',`@Bean @Profile("prod")\npublic MailSender smtpSender() { return new SmtpMailSender(); }\n@Bean @Profile("!prod")\npublic MailSender mockSender() { return new ConsoleMailSender(); }`,'Profiles prevent accidental emails or payments from dev/test environments.'],
+  ['sb-25','CORS Configuration Bean in Spring Boot','Frontend localhost:3000','Allowed origins',`@Bean WebMvcConfigurer corsConfigurer() {\n    return new WebMvcConfigurer() {\n        @Override public void addCorsMappings(CorsRegistry r) {\n            r.addMapping("/api/**").allowedOrigins("https://myapp.com").allowedMethods("GET","POST","PUT","DELETE");\n        }\n    };\n}`,'Never combine allowedOrigins("*") with allowCredentials(true) in production.'],
+].map(([id, title, input, output, code, explain]) => ({
+  id, title, subCategory: SB, difficulty: 'Intermediate' as const,
+  problem: `Write a production-ready Spring Boot code snippet for: ${title}.`,
+  input, output, code, explain,
+}));
+
+const MICRO_ITEMS: CompactProblem[] = [
+  ['ms-01','Eureka Server Main Application Class','@EnableEurekaServer','Service Registry running',`@SpringBootApplication\n@EnableEurekaServer\npublic class DiscoveryServerApp {\n    public static void main(String[] args) { SpringApplication.run(DiscoveryServerApp.class, args); }\n}`,'Eureka lets microservices discover each other by logical name instead of hardcoded IP addresses.'],
+  ['ms-02','Spring Cloud Gateway Route Config (YAML)','/api/orders/** -> ORDER-SERVICE','Routed via lb://',`spring:\n  cloud:\n    gateway:\n      routes:\n        - id: order-route\n          uri: lb://ORDER-SERVICE\n          predicates:\n            - Path=/api/orders/**`,'API Gateway centralizes routing, TLS, auth checks, and rate limiting.'],
+  ['ms-03','Kafka Producer Sending Order Event','order-events topic','Event published',`@Service public class OrderEventProducer {\n    private final KafkaTemplate<String, OrderEvent> kafka;\n    public OrderEventProducer(KafkaTemplate<String, OrderEvent> kafka) { this.kafka = kafka; }\n    public void publish(OrderEvent e) { kafka.send("order-events", e.orderId(), e); }\n}`,'Passing orderId as the Kafka key keeps all events for the same order inside the same partition in order.'],
+  ['ms-04','Kafka Consumer with @KafkaListener','order-events group=inventory','Event consumed',`@KafkaListener(topics = "order-events", groupId = "inventory-service")\npublic void handleOrder(OrderEvent event) {\n    inventoryService.reserve(event.productId(), event.qty());\n}`,'Consumers sharing a groupId split partitions for horizontal scaling.'],
+  ['ms-05','Resilience4j @Retry with Exponential Backoff','Flaky payment call','Retries safely',`@Retry(name = "paymentRetry", fallbackMethod = "fallback")\npublic PaymentDto charge(OrderDto dto) { return paymentClient.charge(dto); }\npublic PaymentDto fallback(OrderDto dto, Throwable ex) { return PaymentDto.pending(); }`,'Combine Retry carefully with idempotency keys so payments are never charged twice.'],
+  ['ms-06','Idempotency Key Check Before Processing Payment','X-Idempotency-Key header','No double charge',`public PaymentResp charge(String key, ChargeReq req) {\n    return idempotencyRepo.findByKey(key)\n        .orElseGet(() -> idempotencyRepo.save(processOnce(key, req)));\n}`,'Critical in microservices because network retries can deliver duplicate POST requests.'],
+  ['ms-07','Multi-Stage Dockerfile for Spring Boot JAR','target/app.jar','Slim runtime image',`FROM eclipse-temurin:21-jdk AS build\nWORKDIR /app\nCOPY . .\nRUN ./mvnw -q package -DskipTests\nFROM eclipse-temurin:21-jre-alpine\nCOPY --from=build /app/target/*.jar app.jar\nENTRYPOINT ["java","-jar","/app.jar"]`,'Multi-stage builds keep Maven and source code out of the final production image.'],
+  ['ms-08','Kubernetes Liveness & Readiness Probes (YAML)','/actuator/health','Zero-downtime rollouts',`readinessProbe:\n  httpGet:\n    path: /actuator/health/readiness\n    port: 8080\nlivenessProbe:\n  httpGet:\n    path: /actuator/health/liveness\n    port: 8080`,'Readiness stops sending traffic to booting pods; liveness restarts frozen containers.'],
+  ['ms-09','Propagate Correlation ID with MDC Filter','X-Correlation-Id header','End-to-end log tracing',`String cid = Optional.ofNullable(req.getHeader("X-Correlation-Id")).orElse(UUID.randomUUID().toString());\nMDC.put("correlationId", cid);\ntry { chain.doFilter(req, res); } finally { MDC.remove("correlationId"); }`,'Always clear MDC inside finally so thread-pool reuse does not leak IDs across requests.'],
+  ['ms-10','WebClient Non-Blocking GET Call','USER-SERVICE','Mono<UserDto>',`public Mono<UserDto> fetchUser(Long id) {\n    return webClient.get().uri("/api/users/{id}", id)\n        .retrieve().bodyToMono(UserDto.class)\n        .timeout(Duration.ofSeconds(3));\n}`,'WebClient replaces legacy RestTemplate and always benefits from explicit request timeouts.'],
+  ['ms-11','Outbox Pattern Concept Entity','outbox_events table','Reliable DB+Kafka sync',`@Entity public class OutboxEvent {\n    @Id @GeneratedValue private Long id;\n    private String topic; private String payload; private boolean published;\n}`,'Write the business entity and OutboxEvent inside the same DB transaction to avoid dual-write bugs.'],
+  ['ms-12','Redis Cache-Aside Lookup Pattern','key = user:{id}','Fast cache hit',`public UserDto getUser(Long id) {\n    String key = "user:" + id;\n    UserDto cached = redis.get(key);\n    if (cached != null) return cached;\n    UserDto fresh = repo.findDto(id);\n    redis.set(key, fresh, Duration.ofMinutes(10));\n    return fresh;\n}`,'Always set a TTL on cached keys so stale data expires automatically.'],
+  ['ms-13','Graceful Shutdown Configuration (application.yml)','SIGTERM signal','In-flight requests finish',`server:\n  shutdown: graceful\nspring:\n  lifecycle:\n    timeout-per-shutdown-phase: 20s`,'Prevents dropping active user requests during Kubernetes deployments.'],
+  ['ms-14','Rate Limiter Pattern with Resilience4j','10 req/sec','429 on excess',`@RateLimiter(name = "apiLimit", fallbackMethod = "tooMany")\npublic String search(String q) { return service.search(q); }\npublic String tooMany(String q, Throwable ex) { return "Too many requests"; }`,'Protects downstream services from traffic spikes and noisy neighbors.'],
+  ['ms-15','Health Indicator Custom Spring Actuator Bean','Check payment gateway','UP / DOWN status',`@Component public class PaymentHealth implements HealthIndicator {\n    public Health health() {\n        return pingGateway() ? Health.up().build() : Health.down().withDetail("reason","timeout").build();\n    }\n}`,'Exposes custom dependency status automatically under /actuator/health.'],
+].map(([id, title, input, output, code, explain]) => ({
+  id, title, subCategory: MS, difficulty: 'Advanced' as const,
+  problem: `Implement microservice/cloud pattern: ${title}.`,
+  input, output, code, explain,
+}));
+
+const SQL_ITEMS: CompactProblem[] = [
+  ['sql-01','List All Employees Ordered by Salary DESC','employees table','Top earners first',`SELECT name, role, salary FROM employees ORDER BY salary DESC;`,'ORDER BY DESC ranks rows from highest value to lowest.'],
+  ['sql-02','Find Employees Earning Above 70000','employees table','Filtered rows',`SELECT name, salary FROM employees WHERE salary > 70000 ORDER BY salary DESC;`,'WHERE filters individual rows before sorting or grouping.'],
+  ['sql-03','Count Total Employees and Total Payroll','employees table','Aggregated totals',`SELECT COUNT(*) AS headcount, SUM(salary) AS total_payroll, ROUND(AVG(salary), 0) AS avg_salary FROM employees;`,'Aggregate functions collapse rows into summary metrics.'],
+  ['sql-04','Employees Earning Above Average Salary','employees table','Subquery filter',`SELECT name, salary FROM employees WHERE salary > (SELECT AVG(salary) FROM employees);`,'Scalar subquery computes the company average once for comparison.'],
+  ['sql-05','Departments With More Than 1 Employee (HAVING)','employees + departments','Filtered groups',`SELECT d.name, COUNT(e.id) AS cnt FROM departments d JOIN employees e ON e.department_id = d.id GROUP BY d.name HAVING COUNT(e.id) > 1;`,'WHERE filters rows before GROUP BY; HAVING filters aggregated groups after GROUP BY.'],
+  ['sql-06','Highest Salary in Each Department','employees + departments','Max per dept',`SELECT d.name, MAX(e.salary) AS top_salary FROM departments d LEFT JOIN employees e ON e.department_id = d.id GROUP BY d.name;`,'LEFT JOIN keeps departments even if they currently have zero employees.'],
+  ['sql-07','Distinct Roles in Company','employees table','Unique roles',`SELECT DISTINCT role FROM employees ORDER BY role;`,'DISTINCT removes duplicate values from the result set.'],
+  ['sql-08','Filter Employees Whose Name Starts With A','employees table','LIKE pattern',`SELECT name, role FROM employees WHERE name LIKE 'A%';`,'The wildcard % matches zero or more trailing characters.'],
+  ['sql-09','Top 3 Highest Paid Employees','employees table','3 rows',`SELECT name, salary FROM employees ORDER BY salary DESC LIMIT 3;`,'Combine ORDER BY DESC with LIMIT to fetch top-N rows cleanly.'],
+  ['sql-10','Salary Band Classification Using CASE WHEN','employees table','High/Mid/Junior',`SELECT name, salary, CASE WHEN salary >= 90000 THEN 'Senior' WHEN salary >= 60000 THEN 'Mid' ELSE 'Entry' END AS band FROM employees;`,'CASE WHEN brings if/else logic directly into SQL projections.'],
+  ['sql-11','Window Function Rank Employees by Salary','employees table','RANK()',`SELECT name, salary, RANK() OVER (ORDER BY salary DESC) AS salary_rank FROM employees;`,'Window functions compute rankings without collapsing individual rows.'],
+  ['sql-12','Running Total of Salaries Using Window SUM','employees table','Cumulative sum',`SELECT name, salary, SUM(salary) OVER (ORDER BY salary, id) AS running_total FROM employees;`,'OVER (ORDER BY ...) accumulates a running total across rows.'],
+  ['sql-13','Find Employees Earning Second Highest Using OFFSET','employees table','1 row',`SELECT DISTINCT salary FROM employees ORDER BY salary DESC LIMIT 1 OFFSET 1;`,'Always include DISTINCT so duplicate top salaries do not mask the second highest.'],
+  ['sql-14','Departments With Zero Employees','departments LEFT JOIN employees','Empty depts',`SELECT d.name FROM departments d LEFT JOIN employees e ON e.department_id = d.id WHERE e.id IS NULL;`,'LEFT JOIN + IS NULL is the classic anti-join pattern to find unmatched parent rows.'],
+  ['sql-15','Find Duplicate Salaries Across Employees','employees table','Repeated salary rows',`SELECT salary, COUNT(*) AS cnt FROM employees GROUP BY salary HAVING COUNT(*) > 1;`,'GROUP BY + HAVING COUNT(*) > 1 spots duplicate values in any column.'],
+].map(([id, title, input, output, code, explain]) => ({
+  id, title, category: 'SQL' as const, language: 'sql' as const, subCategory: SQL, difficulty: 'Beginner' as const,
+  problem: `Run in SQLite sandbox: ${title}.`,
+  input, output, code, explain,
+}));
+
+const MONGO_ITEMS: CompactProblem[] = [
+  ['mdb-01','Find All Delivered Orders','orders collection','Delivered docs',`db.orders.find({ status: "DELIVERED" })`,'Filter documents by exact field equality inside find().'],
+  ['mdb-02','Find Orders With Amount Greater Than 3000','orders collection','High value orders',`db.orders.find({ amount: { $gt: 3000 } })`,'$gt compares numerically greater than; use $gte for inclusive.'],
+  ['mdb-03','Projection: Show Only City and Amount','orders collection','Projected fields',`db.orders.find({}, { city: 1, amount: 1, _id: 0 })`,'Setting _id: 0 suppresses the default ObjectId field.'],
+  ['mdb-04','Find Freshers (experience = 0)','users collection','Fresher users',`db.users.find({ experience: 0 }, { name: 1, city: 1 })`,'Querying with a projection limits network payload size.'],
+  ['mdb-05','Sort Orders by Amount Descending','orders collection','Sorted docs',`db.orders.find({}).sort({ amount: -1 })`,'Use 1 for ascending and -1 for descending sort order.'],
+  ['mdb-06','Count Orders Grouped by Status','orders collection','Status counts',`db.orders.aggregate([{ $group: { _id: "$status", total: { $sum: 1 } } }])`,'$sum: 1 counts every document belonging to each status bucket.'],
+  ['mdb-07','Average Order Value by City','orders collection','City averages',`db.orders.aggregate([{ $group: { _id: "$city", avgAmount: { $avg: "$amount" } } }])`,'$avg calculates mean value across numeric fields inside a group.'],
+  ['mdb-08','Filter Users Who Know Java','users collection','Array match',`db.users.find({ skills: "Java" })`,'MongoDB automatically matches array fields containing the specified element.'],
+  ['mdb-09','Top 2 Highest Value Orders','orders collection','2 docs',`db.orders.find({}).sort({ amount: -1 }).limit(2)`,'Pair sort and limit for top-N queries in MongoDB.'],
+  ['mdb-10','Update Single Document Pattern ($set)','orders collection','Updated status',`db.orders.updateOne({ orderId: 101 }, { $set: { status: "DELIVERED" } })`,'Always use $set so you update only the targeted field instead of replacing the entire document.'],
+].map(([id, title, input, output, code, explain]) => ({
+  id, title, category: 'MongoDB' as const, language: 'mongodb' as const, subCategory: MDB, difficulty: 'Intermediate' as const,
+  problem: `Write MongoDB query: ${title}.`,
+  input, output, code, explain,
+}));
+
+const WEB_ITEMS: CompactProblem[] = [
+  ['js-w1','Valid Anagram Check (Live JS)','listen / silent','true',`function isAnagram(a, b) {\n  return a.split('').sort().join('') === b.split('').sort().join('');\n}\nconsole.log(isAnagram("listen", "silent"));`,'Sorting both strings makes anagrams identical.'],
+  ['js-w2','Flatten Nested Array (Live JS)','[1,[2,[3,4]]]','[1,2,3,4]',`console.log([1, [2, [3, 4]]].flat(Infinity));`,'Array.prototype.flat(Infinity) collapses arbitrarily nested arrays.'],
+  ['js-w3','Debounce Utility Function (Live JS)','fn, 300ms','Debounced fn',`function debounce(fn, ms) {\n  let t;\n  return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };\n}\nconsole.log(typeof debounce(() => {}, 300));`,'Delays execution until calls pause for ms milliseconds — vital for search bars.'],
+  ['js-w4','Group Objects by Property (Live JS)','orders by status','Grouped object',`const orders = [{id:1,s:'OK'},{id:2,s:'NEW'},{id:3,s:'OK'}];\nconst g = orders.reduce((acc, o) => { (acc[o.s] ||= []).push(o.id); return acc; }, {});\nconsole.log(g);`,'reduce accumulates grouped arrays in a single pass.'],
+  ['js-w5','Find Unique Values from Array (Live JS)','[1,2,2,3,3,4]','[1,2,3,4]',`console.log([...new Set([1, 2, 2, 3, 3, 4])]);`,'Spread syntax converts a Set back into a plain deduplicated array.'],
+  ['py-w1','Palindrome Check in Python 3 (Live)','racecar','True',`s = "racecar"\nprint(s == s[::-1])`,'Slice syntax [::-1] reverses any sequence cleanly in Python.'],
+  ['py-w2','Count Word Frequency with Counter (Live)','java sql java','{java:2, sql:1}',`from collections import Counter\nprint(dict(Counter("java sql java".split())))`,'collections.Counter is Python built-in frequency map.'],
+  ['py-w3','List Comprehension Filter Squares (Live)','1..6 even','[4, 16, 36]',`print([x*x for x in range(1, 7) if x % 2 == 0])`,'Combines filter and map into one idiomatic Python expression.'],
+  ['py-w4','Check Prime Number in Python 3 (Live)','n = 29','True',`def is_prime(n):\n    return n > 1 and all(n % i != 0 for i in range(2, int(n**0.5) + 1))\nprint(is_prime(29))`,'Check divisors only up to sqrt(n) for O(sqrt(n)) efficiency.'],
+  ['py-w5','Two Sum in Python 3 (Live)','[2,7,11,15], 9','[0, 1]',`def two_sum(nums, target):\n    seen = {}\n    for i, x in enumerate(nums):\n        if target - x in seen:\n            return [seen[target - x], i]\n        seen[x] = i\nprint(two_sum([2, 7, 11, 15], 9))`,'Dictionary lookup finds complements in O(n) time.'],
+].map(([id, title, input, output, code, explain]) => {
+  const isPy = id.startsWith('py-');
+  return {
+    id, title,
+    category: (isPy ? 'Python' : 'JavaScript') as CodingQuestion['category'],
+    language: (isPy ? 'python' : 'javascript') as CodingQuestion['language'],
+    subCategory: WEB,
+    difficulty: 'Beginner' as const,
+    problem: `Run live in sandbox: ${title}.`,
+    input, output, code, starter: code, explain,
+  };
+});
+
+export const BACKEND_AND_DATA_QUESTIONS: CodingQuestion[] = [
+  ...SPRING_ITEMS.map((p) => buildQuestion(p, 'Spring Boot', 'java')),
+  ...MICRO_ITEMS.map((p) => buildQuestion(p, 'Microservices', 'java')),
+  ...SQL_ITEMS.map((p) => buildQuestion(p, 'SQL', 'sql')),
+  ...MONGO_ITEMS.map((p) => buildQuestion(p, 'MongoDB', 'mongodb')),
+  ...WEB_ITEMS.map((p) => buildQuestion(p, p.category!, p.language!)),
+];

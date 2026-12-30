@@ -1,0 +1,192 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Personal academy profile, preferences, and study streak summary.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "displayName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "email": { "type": "string", "format": "email", "maxLength": 200 },
+        "education": { "type": "string", "maxLength": 120 },
+        "targetRole": { "type": "string", "maxLength": 120 },
+        "englishLevel": { "type": "string", "enum": ["Beginner", "Intermediate", "Confident"] },
+        "theme": { "type": "string", "enum": ["dark", "light"] },
+        "dailyTargetMinutes": { "type": "integer" },
+        "streakCount": { "type": "integer" },
+        "totalStudyMinutes": { "type": "integer" },
+        "lastActiveDate": { "type": "string", "maxLength": 20 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["uid", "displayName", "theme", "dailyTargetMinutes", "streakCount", "totalStudyMinutes", "createdAt", "updatedAt"]
+    },
+    "TopicProgress": {
+      "title": "TopicProgress",
+      "description": "Explicit completion and quiz progress for one Learning Academy topic.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "topicId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "subjectId": { "type": "string", "minLength": 1, "maxLength": 64 },
+        "completed": { "type": "boolean" },
+        "quizScore": { "type": "integer" },
+        "completedAt": { "type": "string", "maxLength": 40 },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "topicId", "subjectId", "completed", "updatedAt"]
+    },
+    "CodingSubmission": {
+      "title": "CodingSubmission",
+      "description": "Saved code practice attempt and AI review summary.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "questionTitle": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "language": { "type": "string", "enum": ["java", "javascript", "python", "sql", "mongodb"] },
+        "code": { "type": "string", "maxLength": 20000 },
+        "status": { "type": "string", "enum": ["solved", "attempted", "error"] },
+        "outputSummary": { "type": "string", "maxLength": 2000 },
+        "aiScore": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "questionId", "questionTitle", "language", "code", "status", "createdAt"]
+    },
+    "InterviewProgress": {
+      "title": "InterviewProgress",
+      "description": "Bookmark and learned status for one interview bank question.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "questionId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "category": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "learned": { "type": "boolean" },
+        "bookmarked": { "type": "boolean" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "questionId", "category", "learned", "bookmarked", "updatedAt"]
+    },
+    "MockInterviewSession": {
+      "title": "MockInterviewSession",
+      "description": "Completed AI mock interview evaluation report.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "mode": { "type": "string", "minLength": 1, "maxLength": 100 },
+        "overallScore": { "type": "integer" },
+        "technicalScore": { "type": "integer" },
+        "communicationScore": { "type": "integer" },
+        "questionCount": { "type": "integer" },
+        "strongTopics": { "type": "array", "description": "Up to 10 strong topics" },
+        "weakTopics": { "type": "array", "description": "Up to 10 weak topics" },
+        "summary": { "type": "string", "maxLength": 3000 },
+        "improvementPlan": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "mode", "overallScore", "technicalScore", "communicationScore", "questionCount", "summary", "createdAt"]
+    },
+    "ResumeAnalysis": {
+      "title": "ResumeAnalysis",
+      "description": "Summary of an AI resume review.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "fileName": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "targetRole": { "type": "string", "maxLength": 150 },
+        "atsEstimateScore": { "type": "integer" },
+        "summary": { "type": "string", "maxLength": 3000 },
+        "missingKeywords": { "type": "array", "description": "Up to 25 keywords" },
+        "suggestions": { "type": "array", "description": "Up to 20 suggestions" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "fileName", "atsEstimateScore", "summary", "createdAt"]
+    },
+    "StudyNote": {
+      "title": "StudyNote",
+      "description": "Personal note or saved code bookmark.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+        "subject": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "content": { "type": "string", "maxLength": 15000 },
+        "codeSnippet": { "type": "string", "maxLength": 10000 },
+        "isRevision": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "subject", "content", "isRevision", "createdAt", "updatedAt"]
+    },
+    "PlannerTask": {
+      "title": "PlannerTask",
+      "description": "Daily, weekly, or monthly study planner item.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "title": { "type": "string", "minLength": 1, "maxLength": 220 },
+        "category": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "goalType": { "type": "string", "enum": ["daily", "weekly", "monthly"] },
+        "dueDate": { "type": "string", "maxLength": 20 },
+        "durationMinutes": { "type": "integer" },
+        "completed": { "type": "boolean" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "category", "goalType", "dueDate", "durationMinutes", "completed", "createdAt", "updatedAt"]
+    },
+    "CompanyPrep": {
+      "title": "CompanyPrep",
+      "description": "Saved company-specific interview preparation dossier.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "companyName": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "role": { "type": "string", "minLength": 1, "maxLength": 150 },
+        "websiteUrl": { "type": "string", "maxLength": 400 },
+        "summary": { "type": "string", "maxLength": 4000 },
+        "requiredSkills": { "type": "array", "description": "Up to 25 skills" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "companyName", "role", "summary", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Personal user profile and preferences scoped strictly to the owner."
+    },
+    "/users/{userId}/topicProgress/{topicId}": {
+      "schema": { "$ref": "#/entities/TopicProgress" },
+      "description": "Explicit completion state for Learning Academy topics."
+    },
+    "/users/{userId}/codingSubmissions/{submissionId}": {
+      "schema": { "$ref": "#/entities/CodingSubmission" },
+      "description": "User coding lab submissions and AI review summaries."
+    },
+    "/users/{userId}/interviewProgress/{questionId}": {
+      "schema": { "$ref": "#/entities/InterviewProgress" },
+      "description": "Learned and bookmark flags for Interview Bank questions."
+    },
+    "/users/{userId}/mockInterviews/{sessionId}": {
+      "schema": { "$ref": "#/entities/MockInterviewSession" },
+      "description": "Saved AI mock interview scores and feedback reports."
+    },
+    "/users/{userId}/resumeAnalyses/{analysisId}": {
+      "schema": { "$ref": "#/entities/ResumeAnalysis" },
+      "description": "Saved AI resume analysis reports (no raw binary PDFs)."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/StudyNote" },
+      "description": "Personal study notes and code snippet bookmarks."
+    },
+    "/users/{userId}/plannerTasks/{taskId}": {
+      "schema": { "$ref": "#/entities/PlannerTask" },
+      "description": "Daily, weekly, and monthly study planner tasks."
+    },
+    "/users/{userId}/companyPreps/{prepId}": {
+      "schema": { "$ref": "#/entities/CompanyPrep" },
+      "description": "Saved company-specific interview preparation briefs."
+    }
+  }
+}

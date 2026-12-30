@@ -1,0 +1,6 @@
+{
+  "name": "Java Backend Developer Academy",
+  "description": "Personal AI-powered learning, 500+ coding practice problems, voice-enabled interview preparation, resume analyzer, and English speaking coach for aspiring Java Backend Developers.",
+  "requestFramePermissions": ["microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
