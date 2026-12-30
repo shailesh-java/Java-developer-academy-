@@ -636,7 +636,7 @@ async function runJavaIfInstalled(code: string, stdinData: string): Promise<Code
       stderr: '',
       executionTimeMs: 0,
       message:
-        'A local JDK (javac / java) is not installed on this hosting runtime, so Java code cannot be compiled directly here. Use "AI Code Review & Dry Run" to verify compilation errors, logic, step-by-step variable changes, expected output, and Gujarati explanation.',
+        'A local JDK (javac / java) is not installed on this hosting runtime, so Java code cannot be compiled directly here. Use "AI Code Review & Dry Run" to verify compilation errors, logic, step-by-step variable changes, expected output, and a simple English explanation.',
     };
   }
 

@@ -385,7 +385,7 @@ You are conducting a realistic ${parsed.data.mode} for a Java Backend fresher.
 Evaluate the candidate's answer strictly and fairly. Note:
 - Do NOT pretend to measure true human confidence; if speech metrics are given, only mention observable indicators (e.g., speaking pace, filler words, completeness).
 - Show what is right, wrong, and missing.
-- Provide the correct answer in simple professional English AND Gujarati explanation.
+- Provide the correct answer in simple professional English AND a beginner-friendly plain-English explanation (inside gujaratiExplanation).
 - Then ask ONE natural follow-up or next question WITHOUT giving away its answer.`,
       input: `Mode: ${parsed.data.mode}
 Previous Q&A count: ${parsed.data.history.length}
@@ -605,7 +605,7 @@ CRITICAL RULES:
 - Clearly remember that ATS scores are rough estimates, NOT guaranteed scores from any specific company ATS software.
 - NEVER invent fake work experience, achievements, companies, certifications, or skills the candidate did not list.
 - When rewriting summary/bullets, ONLY polish wording using facts already present in the resume (use [Add your real metric here] placeholders if needed).
-- Provide simple Gujarati explanation alongside professional English advice.`,
+- Provide a simple, beginner-friendly English explanation alongside professional resume advice.`,
       input: geminiInput,
       thinkingLevel: 'medium',
       schema: {
